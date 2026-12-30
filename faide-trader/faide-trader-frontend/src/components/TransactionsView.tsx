@@ -1,40 +1,47 @@
-import { useState, useEffect } from 'react';
-import { api, type Transaction } from '@/lib/api';
-import { Plus, Trash2, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { api, type DateRange, type Transaction } from '@/lib/api';
+import { Plus, Trash2, ArrowUpRight, ArrowDownRight, ArrowLeftRight } from 'lucide-react';
 
 interface TransactionsViewProps {
   accountId?: number;
   portfolioId?: number;
+  range?: DateRange;
   onChanged?: () => void;
 }
 
-export function TransactionsView({ accountId, portfolioId, onChanged }: TransactionsViewProps) {
+export function TransactionsView({ accountId, portfolioId, range, onChanged }: TransactionsViewProps) {
+  const startDate = range?.start;
+  const endDate = range?.end;
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [newTx, setNewTx] = useState({ type: 'deposit', amount: '', note: '', date: '' });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    loadTransactions();
-  }, [accountId, portfolioId]);
-
-  const loadTransactions = async () => {
+  const loadTransactions = useCallback(async () => {
+    const selected = { start: startDate, end: endDate };
     try {
       if (accountId) {
-        const data = await api.listTransactions(accountId);
+        const data = await api.listTransactions(accountId, selected);
         setTransactions(data);
       } else if (portfolioId) {
-        const data = await api.listPortfolioTransactions(portfolioId);
+        const data = await api.listPortfolioTransactions(portfolioId, selected);
         setTransactions(data);
       }
     } catch {
       setTransactions([]);
     }
-  };
+  }, [accountId, portfolioId, startDate, endDate]);
+
+  useEffect(() => {
+    loadTransactions();
+  }, [loadTransactions]);
 
   const totalDeposits = transactions.filter(t => t.type === 'deposit').reduce((s, t) => s + t.amount, 0);
   const totalWithdrawals = transactions.filter(t => t.type === 'withdrawal').reduce((s, t) => s + t.amount, 0);
-  const netFlow = totalDeposits - totalWithdrawals;
+  const totalTransferIn = transactions.filter(t => t.type === 'transfer_in').reduce((s, t) => s + t.amount, 0);
+  const totalTransferOut = transactions.filter(t => t.type === 'transfer_out').reduce((s, t) => s + t.amount, 0);
+  const totalTransfers = Math.max(totalTransferIn, totalTransferOut);
+  const netFlow = (totalDeposits + totalTransferIn) - (totalWithdrawals + totalTransferOut);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,12 +69,13 @@ export function TransactionsView({ accountId, portfolioId, onChanged }: Transact
     <div className="bg-slate-800/50 border border-slate-700 rounded-lg p-4">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-gray-300">
-          Deposits & Withdrawals ({transactions.length})
+          Deposits, Withdrawals & Transfers ({transactions.length})
         </h3>
         <div className="flex items-center gap-3">
-          <div className="flex gap-4 text-xs">
+          <div className="flex flex-wrap gap-4 text-xs">
             <span className="text-green-400">Deposits: ${totalDeposits.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             <span className="text-red-400">Withdrawals: ${totalWithdrawals.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span className="text-blue-400">Transfers: ${totalTransfers.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             <span className={netFlow >= 0 ? 'text-green-400' : 'text-red-400'}>
               Net: ${netFlow.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
@@ -94,6 +102,8 @@ export function TransactionsView({ accountId, portfolioId, onChanged }: Transact
             >
               <option value="deposit">Deposit</option>
               <option value="withdrawal">Withdrawal</option>
+              <option value="transfer_in">Transfer In</option>
+              <option value="transfer_out">Transfer Out</option>
             </select>
           </div>
           <div>
@@ -158,13 +168,26 @@ export function TransactionsView({ accountId, portfolioId, onChanged }: Transact
                     {new Date(tx.date).toLocaleDateString()}
                   </td>
                   <td className="py-1.5 px-2">
-                    <span className={`flex items-center gap-1 text-xs font-medium ${tx.type === 'deposit' ? 'text-green-400' : 'text-red-400'}`}>
-                      {tx.type === 'deposit' ? <ArrowDownRight size={12} /> : <ArrowUpRight size={12} />}
-                      {tx.type === 'deposit' ? 'Deposit' : 'Withdrawal'}
+                    <span className={`flex items-center gap-1 text-xs font-medium ${
+                      tx.type === 'deposit' ? 'text-green-400' :
+                      tx.type === 'withdrawal' ? 'text-red-400' :
+                      'text-blue-400'
+                    }`}>
+                      {tx.type === 'deposit' ? <ArrowDownRight size={12} /> :
+                       tx.type === 'withdrawal' ? <ArrowUpRight size={12} /> :
+                       <ArrowLeftRight size={12} />}
+                      {tx.type === 'deposit' ? 'Deposit' :
+                       tx.type === 'withdrawal' ? 'Withdrawal' :
+                       tx.type === 'transfer_in' ? 'Transfer In' :
+                       'Transfer Out'}
                     </span>
                   </td>
-                  <td className={`py-1.5 px-2 text-right font-mono ${tx.type === 'deposit' ? 'text-green-400' : 'text-red-400'}`}>
-                    {tx.type === 'deposit' ? '+' : '-'}${tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <td className={`py-1.5 px-2 text-right font-mono ${
+                    tx.type === 'deposit' ? 'text-green-400' :
+                    tx.type === 'withdrawal' ? 'text-red-400' :
+                    'text-blue-400'
+                  }`}>
+                    {tx.type === 'deposit' || tx.type === 'transfer_in' ? '+' : '-'}${tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td className="py-1.5 px-2 text-gray-400 text-xs">{tx.note}</td>
                   {accountId && (
