@@ -425,7 +425,7 @@ export function EquityChart({ entityType, entityId, range, initialBalance }: Equ
         <div className="bg-slate-700/50 rounded-lg p-2">
           <div className="text-gray-500 mb-0.5">Starting Balance</div>
           <div className="text-white font-mono font-medium">
-            {formatCurrency(!range && initialBalance !== undefined ? initialBalance : firstPoint.balance)}
+            {formatCurrency(!(range?.start || range?.end) && initialBalance !== undefined ? initialBalance : firstPoint.balance)}
           </div>
         </div>
         <div className="bg-slate-700/50 rounded-lg p-2">
