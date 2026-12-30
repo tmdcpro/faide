@@ -829,10 +829,18 @@ def _build_equity_curve(
     # Group transactions by day
     daily_deposits: dict[str, float] = defaultdict(float)
     daily_withdrawals: dict[str, float] = defaultdict(float)
+    daily_transfer_in: dict[str, float] = defaultdict(float)
+    daily_transfer_out: dict[str, float] = defaultdict(float)
     for tx in transactions:
         day_key = tx.date.strftime("%Y-%m-%d") if hasattr(tx.date, "strftime") else str(tx.date)[:10]
         if tx.type == "deposit":
             daily_deposits[day_key] += tx.amount
+        elif tx.type == "withdrawal":
+            daily_withdrawals[day_key] += tx.amount
+        elif tx.type == "transfer_in":
+            daily_transfer_in[day_key] += tx.amount
+        elif tx.type == "transfer_out":
+            daily_transfer_out[day_key] += tx.amount
         else:
             daily_withdrawals[day_key] += tx.amount
 
@@ -841,6 +849,8 @@ def _build_equity_curve(
     all_dates.update(daily_trades.keys())
     all_dates.update(daily_deposits.keys())
     all_dates.update(daily_withdrawals.keys())
+    all_dates.update(daily_transfer_in.keys())
+    all_dates.update(daily_transfer_out.keys())
 
     if not all_dates:
         return []
@@ -861,7 +871,10 @@ def _build_equity_curve(
 
         deps = daily_deposits.get(day, 0.0)
         wds = daily_withdrawals.get(day, 0.0)
-        net_deposits_cumulative += deps - wds
+        t_in = daily_transfer_in.get(day, 0.0)
+        t_out = daily_transfer_out.get(day, 0.0)
+        transfers = max(t_in, t_out)
+        net_deposits_cumulative += (deps + t_in) - (wds + t_out)
         cumulative_pnl += day_pnl
 
         balance = initial_balance + cumulative_pnl + net_deposits_cumulative
@@ -883,6 +896,7 @@ def _build_equity_curve(
             "win_rate": round(day_wins / day_trade_count * 100, 1) if day_trade_count > 0 else 0.0,
             "deposits": round(deps, 2),
             "withdrawals": round(wds, 2),
+            "transfers": round(transfers, 2),
             "net_deposits_cumulative": round(net_deposits_cumulative, 2),
         })
 
@@ -1322,12 +1336,18 @@ async def _get_account_stats(db: AsyncSession, account: Account) -> dict:
         total_wins += bot_stats.get("win_count", 0)
     dep_result = await db.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0))
-        .where(Transaction.account_id == account.id, Transaction.type == "deposit")
+        .where(
+            Transaction.account_id == account.id,
+            Transaction.type.in_(("deposit", "transfer_in")),
+        )
     )
     total_deposits = dep_result.scalar() or 0.0
     wd_result = await db.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0))
-        .where(Transaction.account_id == account.id, Transaction.type == "withdrawal")
+        .where(
+            Transaction.account_id == account.id,
+            Transaction.type.in_(("withdrawal", "transfer_out")),
+        )
     )
     total_withdrawals = wd_result.scalar() or 0.0
 

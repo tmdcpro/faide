@@ -110,7 +110,7 @@ async def balance_at(
         await db.execute(
             select(func.coalesce(func.sum(Transaction.amount), 0.0)).where(
                 Transaction.account_id.in_(account_ids),
-                Transaction.type == "deposit",
+                Transaction.type.in_(("deposit", "transfer_in")),
                 Transaction.date < before,
             )
         )
@@ -120,7 +120,7 @@ async def balance_at(
         await db.execute(
             select(func.coalesce(func.sum(Transaction.amount), 0.0)).where(
                 Transaction.account_id.in_(account_ids),
-                Transaction.type == "withdrawal",
+                Transaction.type.in_(("withdrawal", "transfer_out")),
                 Transaction.date < before,
             )
         )

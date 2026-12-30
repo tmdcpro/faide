@@ -210,8 +210,11 @@ def calculate_stats_from_trades(
     """
     transactions = transactions or []
     total_deposits = sum(tx.amount for tx in transactions if tx.type == "deposit")
-    total_withdrawals = sum(tx.amount for tx in transactions if tx.type != "deposit")
-    net_flows = total_deposits - total_withdrawals
+    total_withdrawals = sum(tx.amount for tx in transactions if tx.type == "withdrawal")
+    total_transfer_in = sum(tx.amount for tx in transactions if tx.type == "transfer_in")
+    total_transfer_out = sum(tx.amount for tx in transactions if tx.type == "transfer_out")
+    total_transfers = max(total_transfer_in, total_transfer_out)
+    net_flows = (total_deposits + total_transfer_in) - (total_withdrawals + total_transfer_out)
 
     if not trades:
         return {
@@ -254,6 +257,7 @@ def calculate_stats_from_trades(
             "net_pnl_with_flows": round(net_flows, 2),
             "total_deposits": round(total_deposits, 2),
             "total_withdrawals": round(total_withdrawals, 2),
+            "total_transfers": round(total_transfers, 2),
             "net_flows": round(net_flows, 2),
             "trading_balance": round(initial_balance, 2),
             "current_balance": round(initial_balance + net_flows, 2),
@@ -319,15 +323,20 @@ def calculate_stats_from_trades(
 
     events: list[tuple[datetime, float]] = [(trade_time(t), t.pnl) for t in trades]
     events += [
-        (tx.date, tx.amount if tx.type == "deposit" else -tx.amount)
+        (tx.date, tx.amount if tx.type in ("deposit", "transfer_in") else -tx.amount)
         for tx in transactions
     ]
     events.sort(key=lambda e: e[0])
+    # Combine simultaneous events (e.g. matching legs of an internal transfer)
+    # so they don't register a phantom drawdown between legs.
     flow_series: list[tuple[datetime, float]] = []
     equity = initial_balance
     for ts, delta in events:
         equity += delta
-        flow_series.append((ts, equity))
+        if flow_series and flow_series[-1][0] == ts:
+            flow_series[-1] = (ts, equity)
+        else:
+            flow_series.append((ts, equity))
 
     dd = _worst_drawdown(trading_series, initial_balance, min_drawdown_amount)
     dd_flows = _worst_drawdown(flow_series, initial_balance, min_drawdown_amount)
@@ -389,6 +398,7 @@ def calculate_stats_from_trades(
         "net_pnl_with_flows": round(net_pnl + net_flows, 2),
         "total_deposits": round(total_deposits, 2),
         "total_withdrawals": round(total_withdrawals, 2),
+        "total_transfers": round(total_transfers, 2),
         "net_flows": round(net_flows, 2),
         "trading_balance": round(trading_balance, 2),
         "current_balance": round(current_balance, 2),
@@ -529,14 +539,16 @@ async def update_account_balance(db: AsyncSession, account_id: int) -> float:
     deposits = (
         await db.execute(
             select(func.coalesce(func.sum(Transaction.amount), 0.0)).where(
-                Transaction.account_id == account_id, Transaction.type == "deposit"
+                Transaction.account_id == account_id,
+                Transaction.type.in_(("deposit", "transfer_in")),
             )
         )
     ).scalar() or 0.0
     withdrawals = (
         await db.execute(
             select(func.coalesce(func.sum(Transaction.amount), 0.0)).where(
-                Transaction.account_id == account_id, Transaction.type == "withdrawal"
+                Transaction.account_id == account_id,
+                Transaction.type.in_(("withdrawal", "transfer_out")),
             )
         )
     ).scalar() or 0.0
@@ -576,12 +588,18 @@ async def recalculate_account(db: AsyncSession, account_id: int) -> dict:
 
     dep_result = await db.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0))
-        .where(Transaction.account_id == account_id, Transaction.type == "deposit")
+        .where(
+            Transaction.account_id == account_id,
+            Transaction.type.in_(("deposit", "transfer_in")),
+        )
     )
     total_deposits = dep_result.scalar() or 0.0
     wd_result = await db.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0))
-        .where(Transaction.account_id == account_id, Transaction.type == "withdrawal")
+        .where(
+            Transaction.account_id == account_id,
+            Transaction.type.in_(("withdrawal", "transfer_out")),
+        )
     )
     total_withdrawals = wd_result.scalar() or 0.0
 
@@ -602,12 +620,18 @@ async def get_account_net_deposits(db: AsyncSession, account_id: int) -> float:
     """Get net deposits (deposits - withdrawals) for an account."""
     dep_result = await db.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0))
-        .where(Transaction.account_id == account_id, Transaction.type == "deposit")
+        .where(
+            Transaction.account_id == account_id,
+            Transaction.type.in_(("deposit", "transfer_in")),
+        )
     )
     total_deposits = dep_result.scalar() or 0.0
     wd_result = await db.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0))
-        .where(Transaction.account_id == account_id, Transaction.type == "withdrawal")
+        .where(
+            Transaction.account_id == account_id,
+            Transaction.type.in_(("withdrawal", "transfer_out")),
+        )
     )
     total_withdrawals = wd_result.scalar() or 0.0
     return total_deposits - total_withdrawals

@@ -33,14 +33,20 @@ async def list_transactions(
     return filter_transactions(list(result.scalars().all()), start, end)
 
 
+VALID_TX_TYPES = ("deposit", "withdrawal", "transfer_in", "transfer_out")
+
+
 @router.post("/accounts/{account_id}/transactions", response_model=TransactionResponse)
 async def create_transaction(account_id: int, data: TransactionCreate, db: AsyncSession = Depends(get_db)):
     account = await db.get(Account, account_id)
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
 
-    if data.type not in ("deposit", "withdrawal"):
-        raise HTTPException(status_code=400, detail="Type must be 'deposit' or 'withdrawal'")
+    if data.type not in VALID_TX_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Type must be 'deposit', 'withdrawal', 'transfer_in', or 'transfer_out'",
+        )
 
     tx = Transaction(
         account_id=account_id,
@@ -64,8 +70,11 @@ async def update_transaction(tx_id: int, data: TransactionUpdate, db: AsyncSessi
         raise HTTPException(status_code=404, detail="Transaction not found")
 
     if data.type is not None:
-        if data.type not in ("deposit", "withdrawal"):
-            raise HTTPException(status_code=400, detail="Type must be 'deposit' or 'withdrawal'")
+        if data.type not in VALID_TX_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail="Type must be 'deposit', 'withdrawal', 'transfer_in', or 'transfer_out'",
+            )
         tx.type = data.type
     if data.amount is not None:
         tx.amount = data.amount

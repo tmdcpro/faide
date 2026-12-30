@@ -160,6 +160,7 @@ export interface Stats {
   net_pnl_with_flows: number;
   total_deposits: number;
   total_withdrawals: number;
+  total_transfers: number;
   net_flows: number;
   trading_balance: number;
   current_balance: number;
@@ -230,7 +231,7 @@ export interface SymbolPnl {
 export interface Transaction {
   id: number;
   account_id: number;
-  type: 'deposit' | 'withdrawal';
+  type: 'deposit' | 'withdrawal' | 'transfer_in' | 'transfer_out';
   amount: number;
   note: string;
   date: string;
@@ -252,6 +253,7 @@ export interface EquityCurvePoint {
   win_rate: number;
   deposits: number;
   withdrawals: number;
+  transfers: number;
   net_deposits_cumulative: number;
 }
 

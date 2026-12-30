@@ -245,6 +245,7 @@ export function EditableStatsCard({ stats, title, entityType, entityId, pinnedSt
         <StatItemReadOnly label="Net P&L + flows" value={`$${formatNum(stats.net_pnl_with_flows)}`} hint={`gross $${formatNum(stats.gross_pnl_with_flows)}`} color={pnlColor(stats.net_pnl_with_flows)} title="Net P&L plus deposits minus withdrawals" />
         <StatItemReadOnly label="Deposits" value={`$${formatNum(stats.total_deposits)}`} hint={`net $${formatNum(stats.net_flows)}`} color="text-green-400" />
         <StatItemReadOnly label="Withdrawals" value={`$${formatNum(stats.total_withdrawals)}`} color="text-yellow-400" />
+        <StatItemReadOnly label="Transfers" value={`$${formatNum(stats.total_transfers ?? 0)}`} color="text-blue-400" title="Exchange-to-exchange and internal account transfers" />
         <StatItemReadOnly label="Best Day" value={`$${formatNum(stats.best_day_pnl)}`} hint={stats.best_day ?? undefined} color="text-green-400" />
         <StatItemReadOnly label="Worst Day" value={`$${formatNum(stats.worst_day_pnl)}`} hint={stats.worst_day ?? undefined} color="text-red-400" />
         <StatItemReadOnly label="Best Week" value={`$${formatNum(stats.best_week_pnl)}`} hint={stats.best_week ?? undefined} color="text-green-400" />

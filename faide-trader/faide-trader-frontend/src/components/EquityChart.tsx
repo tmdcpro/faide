@@ -217,8 +217,10 @@ export function EquityChart({ entityType, entityId, range }: EquityChartProps) {
   const maxDrawdownDate = stats?.max_drawdown_flows_date ?? worstDrawdownDay.date;
   const totalDeposits = data.reduce((sum, d) => sum + d.deposits, 0);
   const totalWithdrawals = data.reduce((sum, d) => sum + d.withdrawals, 0);
+  const totalTransfers = data.reduce((sum, d) => sum + (d.transfers ?? 0), 0);
   const depositDays = data.filter((d) => d.deposits > 0);
   const withdrawalDays = data.filter((d) => d.withdrawals > 0);
+  const transferDays = data.filter((d) => (d.transfers ?? 0) > 0);
 
   // Determine tick interval based on data length
   const tickInterval = data.length > 365 ? Math.floor(data.length / 12) : data.length > 90 ? Math.floor(data.length / 8) : undefined;
@@ -449,6 +451,12 @@ export function EquityChart({ entityType, entityId, range }: EquityChartProps) {
           <div className="text-gray-500 mb-0.5">Total Withdrawals</div>
           <div className="text-orange-400 font-mono font-medium">
             {formatCurrency(totalWithdrawals)} <span className="text-gray-500">({withdrawalDays.length}x)</span>
+          </div>
+        </div>
+        <div className="bg-slate-700/50 rounded-lg p-2">
+          <div className="text-gray-500 mb-0.5">Total Transfers</div>
+          <div className="text-blue-400 font-mono font-medium">
+            {formatCurrency(totalTransfers)} <span className="text-gray-500">({transferDays.length}x)</span>
           </div>
         </div>
       </div>

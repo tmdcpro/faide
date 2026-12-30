@@ -362,7 +362,7 @@ class PeriodPnlUpdate(BaseModel):
 
 # --- Transactions ---
 class TransactionCreate(BaseModel):
-    type: str  # "deposit" or "withdrawal"
+    type: str  # "deposit", "withdrawal", "transfer_in", or "transfer_out"
     amount: float
     note: str = ""
     date: str  # ISO date string
@@ -429,6 +429,7 @@ class StatsResponse(BaseModel):
     net_pnl_with_flows: float = 0.0
     total_deposits: float = 0.0
     total_withdrawals: float = 0.0
+    total_transfers: float = 0.0
     net_flows: float = 0.0
     trading_balance: float = 0.0
     current_balance: float = 0.0
@@ -451,4 +452,5 @@ class EquityCurvePoint(BaseModel):
     win_rate: float
     deposits: float = 0.0
     withdrawals: float = 0.0
+    transfers: float = 0.0
     net_deposits_cumulative: float = 0.0

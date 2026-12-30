@@ -79,6 +79,7 @@ function renderStatsGrid(stats: Stats): string {
     ['Net P&L + flows', fmtCurrency(stats.net_pnl_with_flows), pnlColor(stats.net_pnl_with_flows)],
     ['Deposits', fmtCurrency(stats.total_deposits)],
     ['Withdrawals', fmtCurrency(stats.total_withdrawals)],
+    ['Transfers', fmtCurrency(stats.total_transfers ?? 0)],
     ['Best Day', `${fmtCurrency(stats.best_day_pnl)}${stats.best_day ? ` (${stats.best_day})` : ''}`],
     ['Worst Day', `${fmtCurrency(stats.worst_day_pnl)}${stats.worst_day ? ` (${stats.worst_day})` : ''}`],
     ['Best Week', `${fmtCurrency(stats.best_week_pnl)}${stats.best_week ? ` (${stats.best_week})` : ''}`],
@@ -120,23 +121,37 @@ function renderTransactionsTable(transactions: Transaction[]): string {
   if (transactions.length === 0) return '<p class="muted">No transactions</p>';
   const deps = transactions.filter(t => t.type === 'deposit');
   const wds = transactions.filter(t => t.type === 'withdrawal');
+  const tIn = transactions.filter(t => t.type === 'transfer_in');
+  const tOut = transactions.filter(t => t.type === 'transfer_out');
   const totalDeps = deps.reduce((s, t) => s + t.amount, 0);
   const totalWds = wds.reduce((s, t) => s + t.amount, 0);
+  const totalTIn = tIn.reduce((s, t) => s + t.amount, 0);
+  const totalTOut = tOut.reduce((s, t) => s + t.amount, 0);
+  const totalTransfers = Math.max(totalTIn, totalTOut);
+  const transferCount = Math.max(tIn.length, tOut.length);
+  const net = (totalDeps + totalTIn) - (totalWds + totalTOut);
 
   return `
     <div class="tx-summary">
       <span>Deposits: <span style="color:#4ade80">${fmtCurrency(totalDeps)}</span> (${deps.length}x)</span>
       <span>Withdrawals: <span style="color:#fb923c">${fmtCurrency(totalWds)}</span> (${wds.length}x)</span>
-      <span>Net: <span style="color:#60a5fa">${fmtCurrency(totalDeps - totalWds)}</span></span>
+      <span>Transfers: <span style="color:#60a5fa">${fmtCurrency(totalTransfers)}</span> (${transferCount}x)</span>
+      <span>Net: <span style="color:#60a5fa">${fmtCurrency(net)}</span></span>
     </div>
     <table>
       <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Note</th></tr></thead>
-      <tbody>${transactions.map(t => `<tr>
+      <tbody>${transactions.map(t => {
+        const isIn = t.type === 'deposit' || t.type === 'transfer_in';
+        const isTransfer = t.type === 'transfer_in' || t.type === 'transfer_out';
+        const color = isTransfer ? '#60a5fa' : isIn ? '#4ade80' : '#fb923c';
+        const label = t.type === 'transfer_in' ? 'transfer in' : t.type === 'transfer_out' ? 'transfer out' : t.type;
+        return `<tr>
         <td>${new Date(t.date).toLocaleDateString()}</td>
-        <td><span class="badge ${t.type}">${t.type}</span></td>
-        <td style="color:${t.type === 'deposit' ? '#4ade80' : '#fb923c'}">${t.type === 'deposit' ? '+' : '-'}${fmtCurrency(t.amount)}</td>
+        <td><span class="badge ${t.type}">${label}</span></td>
+        <td style="color:${color}">${isIn ? '+' : '-'}${fmtCurrency(t.amount)}</td>
         <td class="muted">${t.note || ''}</td>
-      </tr>`).join('')}</tbody>
+      </tr>`;
+      }).join('')}</tbody>
     </table>`;
 }
 
@@ -148,8 +163,10 @@ function renderEquitySummary(curve: EquityCurvePoint[]): string {
   const maxDDPct = Math.max(...curve.map(d => d.drawdown_percent));
   const totalDeps = curve.reduce((s, d) => s + d.deposits, 0);
   const totalWds = curve.reduce((s, d) => s + d.withdrawals, 0);
+  const totalTransfers = curve.reduce((s, d) => s + (d.transfers ?? 0), 0);
   const depCount = curve.filter(d => d.deposits > 0).length;
   const wdCount = curve.filter(d => d.withdrawals > 0).length;
+  const transferCount = curve.filter(d => (d.transfers ?? 0) > 0).length;
 
   return `<div class="equity-summary">
     <div class="stat-item"><div class="stat-label">Starting Balance</div><div class="stat-value">${fmtCurrency(first.balance)}</div></div>
@@ -158,6 +175,7 @@ function renderEquitySummary(curve: EquityCurvePoint[]): string {
     <div class="stat-item"><div class="stat-label">Max Drawdown</div><div class="stat-value" style="color:#f87171">${fmtCurrency(maxDD)} (${fmt(maxDDPct, 1)}%)</div></div>
     <div class="stat-item"><div class="stat-label">Total Deposits</div><div class="stat-value" style="color:#4ade80">${fmtCurrency(totalDeps)} (${depCount}x)</div></div>
     <div class="stat-item"><div class="stat-label">Total Withdrawals</div><div class="stat-value" style="color:#fb923c">${fmtCurrency(totalWds)} (${wdCount}x)</div></div>
+    <div class="stat-item"><div class="stat-label">Total Transfers</div><div class="stat-value" style="color:#60a5fa">${fmtCurrency(totalTransfers)} (${transferCount}x)</div></div>
   </div>`;
 }
 
@@ -223,6 +241,7 @@ function generateHTML(data: ExportData): string {
   .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; }
   .badge.deposit { background: #166534; color: #4ade80; }
   .badge.withdrawal { background: #9a3412; color: #fb923c; }
+  .badge.transfer_in, .badge.transfer_out { background: #1e3a8a; color: #60a5fa; }
   .badge.exchange { background: #1e40af; color: #60a5fa; font-size: 0.65rem; }
   .tx-summary { display: flex; gap: 24px; margin: 8px 0; font-size: 0.85rem; }
   canvas { margin: 8px 0; }
@@ -250,7 +269,7 @@ ${data.equityCurve.length > 0 ? `
 
 ${data.periodPnl.length > 0 ? `<div class="section"><h2>Monthly P&L</h2>${renderPeriodTable(data.periodPnl)}</div>` : ''}
 
-${data.transactions.length > 0 ? `<div class="section"><h2>Deposits & Withdrawals (${data.transactions.length})</h2>${renderTransactionsTable(data.transactions)}</div>` : ''}
+${data.transactions.length > 0 ? `<div class="section"><h2>Deposits, Withdrawals & Transfers (${data.transactions.length})</h2>${renderTransactionsTable(data.transactions)}</div>` : ''}
 
 <h2 style="margin: 24px 0 12px;">Accounts</h2>
 ${accountSections}
