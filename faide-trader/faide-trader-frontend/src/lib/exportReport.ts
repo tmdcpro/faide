@@ -155,10 +155,11 @@ function renderTransactionsTable(transactions: Transaction[]): string {
     </table>`;
 }
 
-function renderEquitySummary(curve: EquityCurvePoint[]): string {
+function renderEquitySummary(curve: EquityCurvePoint[], initialBalance?: number): string {
   if (curve.length === 0) return '';
   const first = curve[0];
   const last = curve[curve.length - 1];
+  const startingBalance = initialBalance !== undefined ? initialBalance : first.balance;
   const maxDD = Math.max(...curve.map(d => d.drawdown));
   const maxDDPct = Math.max(...curve.map(d => d.drawdown_percent));
   const totalDeps = curve.reduce((s, d) => s + d.deposits, 0);
@@ -169,7 +170,7 @@ function renderEquitySummary(curve: EquityCurvePoint[]): string {
   const transferCount = curve.filter(d => (d.transfers ?? 0) > 0).length;
 
   return `<div class="equity-summary">
-    <div class="stat-item"><div class="stat-label">Starting Balance</div><div class="stat-value">${fmtCurrency(first.balance)}</div></div>
+    <div class="stat-item"><div class="stat-label">Starting Balance</div><div class="stat-value">${fmtCurrency(startingBalance)}</div></div>
     <div class="stat-item"><div class="stat-label">Current Balance</div><div class="stat-value">${fmtCurrency(last.balance)}</div></div>
     <div class="stat-item"><div class="stat-label">Trading P&L</div><div class="stat-value" style="color:${pnlColor(last.cumulative_pnl)}">${fmtCurrency(last.cumulative_pnl)}</div></div>
     <div class="stat-item"><div class="stat-label">Max Drawdown</div><div class="stat-value" style="color:#f87171">${fmtCurrency(maxDD)} (${fmt(maxDDPct, 1)}%)</div></div>
@@ -190,7 +191,7 @@ function generateHTML(data: ExportData): string {
       ${ad.equityCurve.length > 0 ? `
         <h3>Equity Curve</h3>
         <canvas id="chart-account-${i}" height="250"></canvas>
-        ${renderEquitySummary(ad.equityCurve)}
+        ${renderEquitySummary(ad.equityCurve, ad.account.initial_balance)}
       ` : ''}
       ${ad.periodPnl.length > 0 ? `<h3>Monthly P&L</h3>${renderPeriodTable(ad.periodPnl)}` : ''}
       ${ad.transactions.length > 0 ? `<h3>Transactions (${ad.transactions.length})</h3>${renderTransactionsTable(ad.transactions)}` : ''}
@@ -263,7 +264,7 @@ ${data.equityCurve.length > 0 ? `
 <div class="section">
   <h2>Portfolio Equity Curve</h2>
   <canvas id="chart-portfolio" height="300"></canvas>
-  ${renderEquitySummary(data.equityCurve)}
+  ${renderEquitySummary(data.equityCurve, data.accounts.reduce((s, a) => s + (a.account.initial_balance || 0), 0))}
 </div>
 ` : ''}
 

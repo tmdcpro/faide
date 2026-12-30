@@ -344,7 +344,13 @@ function App() {
             onRecalculated={loadData}
           />
           <div className="mt-4">
-            <EquityChart key={refreshKey} entityType="portfolio" entityId={view.portfolioId} range={range} />
+            <EquityChart
+              key={refreshKey}
+              entityType="portfolio"
+              entityId={view.portfolioId}
+              range={range}
+              initialBalance={accounts.reduce((s, a) => s + (a.initial_balance || 0), 0)}
+            />
           </div>
           <div className="mt-4">
             <PeriodPnlView key={refreshKey} entityType="portfolio" entityId={view.portfolioId} range={range} onRecalculated={loadData} />
@@ -672,7 +678,13 @@ function App() {
               onRecalculated={loadData}
             />
             <div className="mt-4">
-              <EquityChart key={refreshKey} entityType="account" entityId={view.accountId} range={range} />
+              <EquityChart
+                key={refreshKey}
+                entityType="account"
+                entityId={view.accountId}
+                range={range}
+                initialBalance={currentAccount?.initial_balance}
+              />
             </div>
             <div className="mt-4">
               <PeriodPnlView key={refreshKey} entityType="account" entityId={view.accountId} range={range} onRecalculated={loadData} />

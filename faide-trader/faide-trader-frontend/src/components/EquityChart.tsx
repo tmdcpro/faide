@@ -22,6 +22,7 @@ interface EquityChartProps {
   entityType: 'account' | 'portfolio';
   entityId: number;
   range?: DateRange;
+  initialBalance?: number;
 }
 
 interface ToggleState {
@@ -134,7 +135,7 @@ const TOGGLE_BUTTONS: { key: keyof ToggleState; label: string; color: string }[]
   { key: 'peakBalance', label: 'Peak', color: '#94a3b8' },
 ];
 
-export function EquityChart({ entityType, entityId, range }: EquityChartProps) {
+export function EquityChart({ entityType, entityId, range, initialBalance }: EquityChartProps) {
   const startDate = range?.start;
   const endDate = range?.end;
   const [data, setData] = useState<EquityCurvePoint[]>([]);
@@ -423,7 +424,9 @@ export function EquityChart({ entityType, entityId, range }: EquityChartProps) {
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mt-4 text-xs">
         <div className="bg-slate-700/50 rounded-lg p-2">
           <div className="text-gray-500 mb-0.5">Starting Balance</div>
-          <div className="text-white font-mono font-medium">{formatCurrency(firstPoint.balance)}</div>
+          <div className="text-white font-mono font-medium">
+            {formatCurrency(!range && initialBalance !== undefined ? initialBalance : firstPoint.balance)}
+          </div>
         </div>
         <div className="bg-slate-700/50 rounded-lg p-2">
           <div className="text-gray-500 mb-0.5">Current Balance</div>
