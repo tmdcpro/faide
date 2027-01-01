@@ -40,7 +40,7 @@ def fetch_benchmarks(start_ts: int, end_ts: int) -> dict:
     return out
 
 
-def compute_entity_metrics(trades, transactions, initial_balance, all_dates_range):
+def compute_entity_metrics(trades, transactions, initial_balance, all_dates_range, is_portfolio=False):
     """Compute comprehensive, accurate trading + cash-flow metrics."""
     # Cash flows
     total_deposits = sum(tx["amount"] for tx in transactions if tx["type"] == "deposit")
@@ -140,8 +140,10 @@ def compute_entity_metrics(trades, transactions, initial_balance, all_dates_rang
     max_dd_flows_pct = 0.0
     max_dd_flows_date = None
 
-    # Capital base for percentage return: initial_balance + total_deposits + total_tin (total capital funded into account)
-    capital_base = initial_balance + total_deposits + total_tin
+    # Capital base for percentage return:
+    # - Portfolio: external capital funded = initial_balance + total_deposits (internal transfers net to $0)
+    # - Individual account: initial_balance + total_deposits + total_tin
+    capital_base = initial_balance + total_deposits + (0.0 if is_portfolio else total_tin)
     if capital_base <= 0:
         capital_base = max(abs(net_pnl), 1000.0)
 
@@ -391,7 +393,7 @@ def main():
 
     # Portfolio combined
     tot_init = sum(float(r[3] or 0.0) for r in acc_rows)
-    port_m = compute_entity_metrics(all_trades, all_txs, tot_init, None)
+    port_m = compute_entity_metrics(all_trades, all_txs, tot_init, None, is_portfolio=True)
     entities["portfolio"] = {
         "key": "portfolio",
         "id": 0,
